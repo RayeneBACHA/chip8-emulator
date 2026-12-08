@@ -32,6 +32,18 @@ public:
     bool loadGame(const std::string& path);
     void emulateCycle();
 
+    uint8_t getRegister(int index) const {
+        return V[index];
+    }
+
+    uint8_t getPixel(int x, int y) const {
+        return frameBuffer[y * 64 + x];
+    }
+
+    uint16_t getPC() const {
+        return pc;
+    }
+
 };
 
 

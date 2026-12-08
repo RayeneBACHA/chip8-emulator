@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <fstream>
 #include <stdexcept>
+#include <random>
 
 static constexpr uint8_t fontset[80] = {
     0xF0, 0x90, 0x90, 0x90, 0xF0, // 0
@@ -177,7 +178,7 @@ void Chip8::emulateCycle() {
                 case 0x5: {
                     bool noBorrow = V[x] >= V[y];
 
-                    V[x] -= V[y];
+                    V[x] = V[x] - V[y];
                     V[0xF] = noBorrow;
                     break;
                 }
@@ -185,7 +186,7 @@ void Chip8::emulateCycle() {
                 case 0x7: {
                     bool noBorrow = V[y] >= V[x];
 
-                    V[y] -= V[x];
+                    V[y] = V[y] - V[x];
                     V[0xF] = noBorrow;
                     break;
                 }
@@ -216,6 +217,51 @@ void Chip8::emulateCycle() {
 
         case 0xA000:
             I = nnn;
+            break;
+
+        case 0xB000:
+            pc = V[0] + nnn;
+            break;
+
+        case 0xC000: {
+            static std::mt19937 generator{std::random_device{}()};
+            std::uniform_int_distribution<int> distribution(0, 255);
+
+            V[x] = static_cast<uint8_t>(distribution(generator)) & nn;
+            break;
+        }
+
+        case 0xD000:
+            const uint8_t startX = V[x];
+            const uint8_t startY = V[y];
+            
+            if (I + n > 4096) {
+                throw std::runtime_error("Invalid sprite address");
+            }
+
+            V[0xF] = 0;
+
+            for (int row = 0; row < n; row++) {
+
+                uint8_t spriteByte = memory[I + row];
+
+                for (int col = 0; col < 8; col++) {
+                    if (spriteByte & (0x80 >> col)) {
+                        int screenX = (startX + col) % 64;
+                        int screenY = (startY + row) % 32;
+
+                        int index = screenY * 64 + screenX;
+
+                        if (frameBuffer[index] == 1) {
+                            V[0xF] = 1;
+                        }
+
+                        frameBuffer[index] ^= 1;
+                    }
+                }
+            }
+
+            drawFlag = 1;
             break;
     }
 }
