@@ -44,6 +44,34 @@ public:
         return pc;
     }
 
+    void setKey(uint8_t key, bool pressed) {
+        if (key < 16) {
+            keypad[key] = pressed;
+        }
+    }
+
+    void updateTimers() {
+        if (delayTimer > 0) {
+            delayTimer--;
+        }
+
+        if (soundTimer > 0) {
+            soundTimer--;
+        }
+    }
+
+    bool shouldDraw() const {
+        return drawFlag;
+    }
+
+    void resetDrawFlag() {
+        drawFlag = false;
+    }
+
+    bool shouldPlaySound() const {
+        return soundTimer > 0;
+    }
+
 };
 
 

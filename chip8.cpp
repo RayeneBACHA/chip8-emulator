@@ -93,7 +93,7 @@ void Chip8::emulateCycle() {
         case 0x0000:
             switch (opcode) {
                 case 0x00E0:
-                    std::fill_n(frameBuffer, 64 * 32, 0);
+                    std::fill_n(frameBuffer, 64 * 32, uint8_t{0});
                     drawFlag = true;
                     break;
 
@@ -186,7 +186,7 @@ void Chip8::emulateCycle() {
                 case 0x7: {
                     bool noBorrow = V[y] >= V[x];
 
-                    V[y] = V[y] - V[x];
+                    V[x] = V[y] - V[x];
                     V[0xF] = noBorrow;
                     break;
                 }
@@ -231,7 +231,7 @@ void Chip8::emulateCycle() {
             break;
         }
 
-        case 0xD000:
+        case 0xD000: {
             const uint8_t startX = V[x];
             const uint8_t startY = V[y];
             
@@ -263,5 +263,102 @@ void Chip8::emulateCycle() {
 
             drawFlag = 1;
             break;
+        }
+
+        case 0xE000: {
+            const uint8_t key = V[x] & 0x0F;
+
+            switch (nn) {
+                case 0x9E:
+                    if (keypad[key]) {
+                        pc += 2;
+                    }
+                    break;
+
+                case 0xA1:
+                    if (!keypad[key]) {
+                        pc += 2;
+                    }
+                    break;
+
+            }
+            break;
+        }
+
+        case 0xF000:
+            switch (nn) {
+                case 0x07:
+                    V[x] = delayTimer;
+                    break;
+                
+                case 0x0A: {
+                    bool keyPressed = false;
+
+                    for (int key = 0; key < 16; key++) {
+                        if (keypad[key]) {
+                            V[x] = static_cast<uint8_t>(key);
+                            keyPressed = true;;
+                            break;
+                        }
+                    }
+
+                    if (!keyPressed) {
+                        pc -= 2;
+                    }
+
+                    break;
+                }
+
+                case 0x15:
+                    delayTimer = V[x];
+                    break;
+
+                case 0x18:
+                    soundTimer = V[x];
+                    break;
+
+                case 0x1E:
+                    I += V[x];
+                    break;
+            
+                case 0x29:
+                    I = 0x050 + (V[x] & 0x0F) * 5;
+                    break;
+                
+                case 0x33: {
+                    if (I + 2 >= 4096) {
+                        throw std::runtime_error("Invalid BCD address");
+                    }
+
+                    memory[I]     = V[x] / 100;
+                    memory[I + 1] = (V[x] / 10) % 10;
+                    memory[I + 2] = V[x] % 10;
+
+                    break;
+                }
+                
+                case 0x55: {
+                    if (I + x >= 4096) {
+                        throw std::runtime_error("Invalid memory address");
+                    }
+
+                    for (int reg = 0; reg <= x; reg++) {
+                        memory[I + reg] = V[reg];
+                    }
+
+                    break;
+                }
+
+                case 0x65:
+                    if (I + x >= 4096) {
+                        throw std::runtime_error("Invalid memory address");
+                    }
+
+                    for (int reg = 0; reg <= x; reg++) {
+                        V[reg] = memory[reg + I];
+                    }
+
+                    break;
+            }
     }
 }
