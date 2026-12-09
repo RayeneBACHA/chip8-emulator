@@ -12,3 +12,10 @@ out/
 .vs/
 .idea/
 .vscode/
+
+# Dependencies
+SDL3/
+*.dll
+SDL3-*/
+*.dll
+*.zip
