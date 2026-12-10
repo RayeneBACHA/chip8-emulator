@@ -14,16 +14,16 @@ find_package(SDL3 REQUIRED CONFIG)
 
 # CHIP-8 CPU library
 add_library(chip8_core STATIC
-	chip8.cpp
-	chip8.h
+	src/chip8.cpp
+	include/chip8.h
 )
 
 target_include_directories(chip8_core PUBLIC
-	"${CMAKE_CURRENT_SOURCE_DIR}"
+	"${CMAKE_CURRENT_SOURCE_DIR}/include"
 )
 
 # Emulator executable
-add_executable(chip8 main.cpp)
+add_executable(chip8 src/main.cpp)
 
 target_link_libraries(chip8 PRIVATE
 	chip8_core
@@ -31,11 +31,11 @@ target_link_libraries(chip8 PRIVATE
 )
 
 # CPU tests
-add_executable(cpu_tests cpu_tests.cpp)
+add_executable(cpu_tests tests/cpu_tests.cpp)
 target_link_libraries(cpu_tests PRIVATE chip8_core)
 
 # Graphics tests
-add_executable(graphics_tests tests.cpp)
+add_executable(graphics_tests tests/graphics_tests.cpp)
 target_link_libraries(graphics_tests PRIVATE chip8_core)
 
 # Compiler warnings
@@ -62,5 +62,5 @@ add_test(NAME Graphics_Tests COMMAND graphics_tests)
 
 set_tests_properties(CPU_Tests Graphics_Tests
     PROPERTIES WORKING_DIRECTORY
-    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/roms"
 )
