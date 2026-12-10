@@ -4,7 +4,8 @@
 #include <iostream>
 #include <chrono>
 #include <algorithm>
-
+#include <cmath>
+#include <array>
 
 constexpr int SCALE = 12;
 constexpr int WIDTH = 64 * SCALE;
@@ -12,6 +13,11 @@ constexpr int HEIGHT = 32 * SCALE;
 
 constexpr double CPU_INTERVAL = 1.0 / 700;
 constexpr double TIMER_INTERVAL = 1.0 / 60;
+
+constexpr int SAMPLE_RATE = 48000;
+constexpr double TONE_FREQUENCY = 440.0;
+constexpr double AMPLITUDE = 0.15;
+constexpr double TWO_PI = 6.283185307179586;
 
 void drawGraphics(
     SDL_Renderer* renderer,
@@ -60,6 +66,48 @@ constexpr SDL_Scancode keymap[16] = {
     SDL_SCANCODE_V  // F
 };
 
+void updateAudio(
+    SDL_AudioStream* stream,
+    Chip8 const& chip8
+) {
+    static double phase = 0.0;
+
+    constexpr int BUFFER_SIZE = 480;
+
+    std::array<float, BUFFER_SIZE> samples{};
+
+    int queued = SDL_GetAudioStreamQueued(stream);
+
+    if (queued < 0 ||
+        queued >= 1920 * sizeof(float)) {
+            return;
+    }
+
+    for (int i = 0; i < BUFFER_SIZE; i++) {
+        if (chip8.shouldPlaySound()) {
+            // Generate sine wave sample scaled by amplitude
+            samples[i] = static_cast<float>(AMPLITUDE * std::sin(phase));
+        } else {
+            // Generate silence (0.0f = speaker resting at center)
+            samples[i] = 0.0f;
+        }
+
+        // Advance phase by one sample's worth of angle
+        phase += (TWO_PI * TONE_FREQUENCY) / SAMPLE_RATE;
+
+        // Wrap phase at 2 * PI to prevent floating-point precision loss over time
+        if (phase >= TWO_PI) {
+            phase -= TWO_PI;
+        }
+    }
+
+    SDL_PutAudioStreamData(
+        stream,
+        samples.data(),
+        static_cast<int>(sizeof(samples))
+    );
+}
+
 int main(int argc, char* argv[]) {
 
     if (argc < 2) {
@@ -74,7 +122,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
         std::cerr << SDL_GetError() << '\n';
         return 1;
     }
@@ -92,6 +140,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    // Create the SDL renderer
     SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
 
     if (!renderer) {
@@ -99,6 +148,36 @@ int main(int argc, char* argv[]) {
         SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
+    }
+
+    // Create an audio stream
+    SDL_AudioSpec audioSpec{};
+
+    audioSpec.freq = SAMPLE_RATE;
+    audioSpec.format = SDL_AUDIO_F32;
+    audioSpec.channels = 1;
+
+    SDL_AudioStream* audioStream = 
+        SDL_OpenAudioDeviceStream(
+            SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
+            &audioSpec,
+            nullptr,
+            nullptr
+        );
+
+    if (!audioStream || !SDL_ResumeAudioStreamDevice(audioStream)) {
+        std::cerr << SDL_GetError() << '\n';
+
+        if (audioStream) {
+            SDL_DestroyAudioStream(audioStream);
+        }
+
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+
+        return 1;
+            
     }
 
     bool running = true;
@@ -176,11 +255,14 @@ int main(int argc, char* argv[]) {
             chip8.resetDrawFlag();
         }
         
+        updateAudio(audioStream, chip8);
+        
         SDL_Delay(1);
     }
 
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
+    SDL_DestroyAudioStream(audioStream);
     SDL_Quit();
     
     return 0;
