@@ -6,13 +6,40 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Find SDL3
-set(SDL3_DIR "${CMAKE_CURRENT_SOURCE_DIR}/SDL3/cmake")
+# Dependency management
+option(CHIP8_FORCE_FETCH_SDL "Download the SDL3 from source" OFF)
 
-find_package(SDL3 REQUIRED CONFIG)
+if(NOT CHIP8_FORCE_FETCH_SDL)
 
+    if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/SDL3/cmake/SDL3Config.cmake")
+      set(SDL3_DIR "${CMAKE_CURRENT_SOURCE_DIR}/SDL3/cmake")
+    endif()
 
-# CHIP-8 CPU library
+    find_package(SDL3 QUIET CONFIG COMPONENTS SDL3-shared)
+endif()
+
+if (NOT TARGET SDL3::SDL3-shared)
+    message(STATUS "Downloading SDL3...")
+    
+    include(FetchContent)
+
+    set(SDL_SHARED ON CACHE BOOL "" FORCE)
+    set(SDL_STATIC OFF CACHE BOOL "" FORCE)
+    set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+    set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+
+    FetchContent_Declare(
+        SDl3
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+        GIT_TAG release-3.4.22
+	GIT_SHALLOW TRUE
+)
+    
+    FetchContent_MakeAvailable(SDL3)
+
+endif()
+
+# CHIP-8 CPU Library
 add_library(chip8_core STATIC
 	src/chip8.cpp
 	include/chip8.h
@@ -22,16 +49,17 @@ target_include_directories(chip8_core PUBLIC
 	"${CMAKE_CURRENT_SOURCE_DIR}/include"
 )
 
-# Emulator executable
+# Emulator
 add_executable(chip8 src/main.cpp)
 
 target_link_libraries(chip8 PRIVATE
 	chip8_core
-	SDL3::SDL3
+	SDL3::SDL3-shared
 )
 
-# CPU tests
+# CPU Tests
 add_executable(cpu_tests tests/cpu_tests.cpp)
+
 target_link_libraries(cpu_tests PRIVATE chip8_core)
 
 # Graphics tests
@@ -39,13 +67,17 @@ add_executable(graphics_tests tests/graphics_tests.cpp)
 target_link_libraries(graphics_tests PRIVATE chip8_core)
 
 # Compiler warnings
-if(MSVC)
-    foreach(target chip8_core chip8 cpu_tests graphics_tests)
+foreach(target chip8_core chip8 cpu_tests graphics_tests)
+    if(MSVC)
         target_compile_options(${target} PRIVATE /W4)
-    endforeach()
-endif()
+    else()
+        target_compile_options(${target} PRIVATE
+            -Wall -Wextra -Wpedantic
+        )
+    endif()
+endforeach()
 
-# Copy SDL3.dll next to the executable
+# Copy SDL3 DLL on Windows
 if(WIN32)
     add_custom_command(TARGET chip8 POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -54,7 +86,7 @@ if(WIN32)
     )
 endif()
 
-# Register automated tests
+# Automated testing
 enable_testing()
 
 add_test(NAME CPU_Tests COMMAND cpu_tests)
