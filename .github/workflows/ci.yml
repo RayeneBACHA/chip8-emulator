@@ -2,34 +2,30 @@ name: CHIP-8 CI
 
 on:
   push:
-  pull_request_
+  pull_request:
   workflow_dispatch:
 
-permisssions:
-  contents:read
+permissions:
+  contents: read
 
 jobs:
   build-and-test:
-    
     name: Build and test (${{ matrix.os }})
-
     runs-on: ${{ matrix.os }}
 
     strategy:
       fail-fast: false
-      matix:
-        os: {windows-latest, ubuntu-latest}
+      matrix:
+        os: [windows-latest, ubuntu-latest]
 
     steps:
-
       - name: Checkout repository
         uses: actions/checkout@v6
 
-
-      - name : Install Linux dependencies
-	if : runner.os == 'Linux'
-	run: |
-	  sudo apt-get update
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
           sudo apt-get install -y \
             build-essential \
             libasound2-dev \
@@ -46,14 +42,14 @@ jobs:
             libgl1-mesa-dev \
             libegl1-mesa-dev
 
-        - name: Configure CMake
-	  run : >
-	    cmake -S . -B build
-	    -DCMAKE_BUILD_TYPE=Debug
-	    -DCHIP8_FORCE_FETCH_SDL=ON
+      - name: Configure CMake
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCHIP8_FORCE_FETCH_SDL=ON
 
-        - name: Build
-	  run: cmake --build build --config Debug --parallel
+      - name: Build
+        run: cmake --build build --config Debug --parallel
 
-        - name Run automated tests
-	  run: ctest --test-dir build -C Debug --output-on-failure
+      - name: Run automated tests
+        run: ctest --test-dir build -C Debug --output-on-failure

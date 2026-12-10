@@ -1,21 +1,14 @@
-# Compiled files
+/build/
+/build-ci/
+/SDL3/
+
 *.exe
 *.obj
+*.lib
+*.dll
 *.pdb
 *.ilk
 
-# Build directories
-build/
-out/
-
-# IDE files
 .vs/
-.idea/
 .vscode/
-
-# Dependencies
-SDL3/
-*.dll
-SDL3-*/
-*.dll
-*.zip
+.idea/
